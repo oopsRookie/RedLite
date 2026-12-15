@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
         buildUi();
         configureWebView();
         if (getPreferences().getBoolean("clear_cache_on_exit", false)) webView.clearCache(true);
-        if (BuildConfig.DEBUG && getIntent() != null && getIntent().hasExtra("redlite_test_html")) { webView.loadDataWithBaseURL("https://www.xiaohongshu.com/explore", getIntent().getStringExtra("redlite_test_html"), "text/html", "UTF-8", null); } else if (state == null) webView.loadUrl(HOME); else webView.restoreState(state);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent() != null && getIntent().hasExtra("redlite_test_html")) { webView.loadDataWithBaseURL("https://www.xiaohongshu.com/explore", getIntent().getStringExtra("redlite_test_html"), "text/html", "UTF-8", null); } else if (state == null) webView.loadUrl(HOME); else webView.restoreState(state);
     }
 
     private SharedPreferences getPreferences() { return getSharedPreferences(PREFS, MODE_PRIVATE); }
