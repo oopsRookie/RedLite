@@ -26,6 +26,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.WebResourceResponse;
+import android.webkit.URLUtil;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -51,6 +56,9 @@ public final class MainActivity extends Activity {
     private FrameLayout content;
     private TextView settingsFab;
     private boolean hideLive;
+    private final Handler playbackHandler = new Handler(Looper.getMainLooper());
+    private Runnable playbackStopper;
+    private static final String BRIDGE_NAME = "RedLiteBridge";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -149,6 +157,7 @@ public final class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setRenderPriority(WebSettings.RenderPriority.HIGH);
         s.setUserAgentString(DESKTOP_UA);
+        webView.addJavascriptInterface(new MediaBridge(), BRIDGE_NAME);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(webView, true);
@@ -308,22 +317,76 @@ public final class MainActivity extends Activity {
     }
 
     private void applyResponsivePageFixes() {
-        // Conservative CSS guardrails: keep media and overlays within the phone viewport.
         String js = "(function(){try{" +
-            "var id='redlite-responsive-fixes';var old=document.getElementById(id);if(old)old.remove();" +
-            "var st=document.createElement('style');st.id=id;" +
-            "st.textContent='html,body{max-width:100vw!important;overflow-x:hidden!important}'+" +
-            " '*,*:before,*:after{box-sizing:border-box} img,video,canvas,iframe{max-width:100%!important} '+" +
-            " 'video{object-fit:contain;max-height:90vh} [role=dialog],[class*=dialog],[class*=Dialog],[class*=modal],[class*=Modal]{max-width:100vw!important} '+" +
-            " 'input,textarea{max-width:100%}';document.documentElement.appendChild(st);" +
-            "var fix=function(){document.querySelectorAll('img,video,canvas,iframe').forEach(function(el){if(el.getBoundingClientRect().width>window.innerWidth){el.style.maxWidth='100%';el.style.height='auto';}});};" +
-            "fix();if(!window.__redliteResizeFix){window.__redliteResizeFix=true;window.addEventListener('resize',fix,{passive:true});}" +
+            "if(window.__redliteEnhanceInstalled)return;window.__redliteEnhanceInstalled=true;" +
+            "var css='html,body{max-width:100vw!important;overflow-x:hidden!important}*{box-sizing:border-box}'+" +
+            " 'img,video,canvas,iframe{max-width:100%!important}'+ " +
+            " '.note-container .media-container{max-height:min(133.333vw,82vh)!important;width:100%!important}'+ " +
+            " '.note-container .media-container img,.note-container .media-container video{width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin-left:auto!important;margin-right:auto!important}'+ " +
+            " 'video{object-fit:contain!important;max-height:82vh!important;background:#000}'+ " +
+            " 'video:fullscreen,video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}'+ " +
+            " '[role=dialog],[class*=dialog],[class*=Dialog],[class*=modal],[class*=Modal]{max-width:100vw!important;overflow-y:auto!important}';" +
+            "var st=document.getElementById('redlite-responsive-fixes');if(!st){st=document.createElement('style');st.id='redlite-responsive-fixes';document.documentElement.appendChild(st);}st.textContent=css;" +
+            "function enhance(){document.querySelectorAll('video').forEach(function(v){v.setAttribute('playsinline','');v.playsInline=true;v.muted=false;v.defaultMuted=false;v.style.objectFit='contain';" +
+            "if(!v.dataset.redliteBound){v.dataset.redliteBound='1';v.addEventListener('play',function(){if(document.hidden)v.pause();});" +
+            "var down=0,origin=0,side=0,timer=null;v.addEventListener('touchstart',function(e){if(!e.touches||!e.touches.length)return;down=Date.now();origin=e.touches[0].clientX;side=origin<innerWidth/2?-1:1;timer=setTimeout(function(){v.currentTime=Math.max(0,v.currentTime+side*10);},450);},{passive:true});" +
+            "v.addEventListener('touchend',function(){if(timer)clearTimeout(timer);timer=null;},{passive:true});" +
+            "v.addEventListener('dblclick',function(e){var r=v.getBoundingClientRect();v.currentTime=Math.max(0,Math.min(v.duration||1,v.currentTime+(e.clientX<r.left+r.width/2?-10:10)));});" +
+            "var wrap=v.parentElement;if(wrap&&!wrap.querySelector('.redlite-video-tools')){var tools=document.createElement('div');tools.className='redlite-video-tools';tools.style.cssText='position:absolute;z-index:99999;right:8px;top:8px;display:flex;gap:6px;align-items:center';" +
+            "var rate=document.createElement('button');rate.textContent='1×';rate.style.cssText='background:#222b;color:white;border:0;border-radius:14px;padding:6px 9px';rate.onclick=function(e){e.stopPropagation();var a=[1,1.25,1.5,2,0.75];var i=a.indexOf(v.playbackRate);v.playbackRate=a[(i+1)%a.length];rate.textContent=v.playbackRate+'×';};" +
+            "var vol=document.createElement('button');vol.textContent='音量';vol.style.cssText=rate.style.cssText;vol.onclick=function(e){e.stopPropagation();v.muted=false;v.volume=v.volume>=0.99?0.5:Math.min(1,v.volume+0.25);vol.textContent='音量 '+Math.round(v.volume*100)+'%';};" +
+            "var dl=document.createElement('button');dl.textContent='下载';dl.style.cssText=rate.style.cssText;dl.onclick=function(e){e.stopPropagation();var s=v.currentSrc||v.src;if(s)window."+BRIDGE_NAME+".download(s,'redlite-video');};tools.append(rate,vol,dl);if(getComputedStyle(wrap).position==='static')wrap.style.position='relative';wrap.appendChild(tools);}}});" +
+            "document.querySelectorAll('img').forEach(function(im){if(im.dataset.redliteDownload)return;im.dataset.redliteDownload='1';im.addEventListener('contextmenu',function(e){var s=im.currentSrc||im.src;if(s&&/^https?:/.test(s)){e.preventDefault();window."+BRIDGE_NAME+".download(s,'redlite-image');}});});}" +
+            "enhance();if(window.__redliteObserver)window.__redliteObserver.disconnect();window.__redliteObserver=new MutationObserver(enhance);window.__redliteObserver.observe(document.documentElement,{childList:true,subtree:true});" +
             "}catch(e){}})();";
         webView.evaluateJavascript(js, null);
     }
 
+    private final class MediaBridge {
+        @JavascriptInterface public void download(String rawUrl, String name) {
+            runOnUiThread(() -> enqueueMediaDownload(rawUrl, name));
+        }
+    }
+
+    private void enqueueMediaDownload(String rawUrl, String prefix) {
+        try {
+            Uri uri = Uri.parse(rawUrl);
+            if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) || !isXhsHost(uri.getHost()) && (uri.getHost()==null || !uri.getHost().toLowerCase(Locale.ROOT).endsWith("xhscdn.com"))) {
+                Toast.makeText(this, "仅支持下载小红书页面提供的媒体资源", Toast.LENGTH_SHORT).show(); return;
+            }
+            String file = URLUtil.guessFileName(rawUrl, null, null);
+            if (file == null || file.trim().isEmpty() || file.equals("downloadfile")) file = prefix + "-" + System.currentTimeMillis();
+            DownloadManager.Request req = new DownloadManager.Request(uri);
+            req.setTitle(file);
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            String cookie = CookieManager.getInstance().getCookie(rawUrl);
+            if (cookie != null) req.addRequestHeader("Cookie", cookie);
+            req.addRequestHeader("User-Agent", webView.getSettings().getUserAgentString());
+            req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, file);
+            ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+            Toast.makeText(this, "已加入下载队列", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) { Toast.makeText(this, "下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        boolean backgroundAllowed = getPreferences().getBoolean("background_video", false);
+        if (!backgroundAllowed && webView != null) webView.evaluateJavascript("(function(){document.querySelectorAll('video').forEach(function(v){v.pause();});})();", null);
+        if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        int minutes = getPreferences().getInt("playback_timer_minutes", 0);
+        if (minutes > 0) {
+            if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
+            playbackStopper = () -> { if (webView != null) webView.evaluateJavascript("(function(){document.querySelectorAll('video').forEach(function(v){v.pause();});})();", null); Toast.makeText(this, "已到达定时播放时长，视频已暂停", Toast.LENGTH_SHORT).show(); };
+            playbackHandler.postDelayed(playbackStopper, minutes * 60L * 1000L);
+        }
+    }
+
     private void showSettings() {
-        String[] choices = {"隐藏底部「直播」入口：" + (hideLive ? "已开启" : "已关闭"), "清理网页缓存（保留登录 Cookie）", "重新打开首页", "关于 RedLite"};
+        String[] choices = {"允许后台播放：" + (getPreferences().getBoolean("background_video", false) ? "已开启" : "已关闭"), "定时播放时长：" + getPreferences().getInt("playback_timer_minutes", 0) + " 分钟", "清理网页缓存（保留登录 Cookie）", "重新打开首页", "关于 RedLite"};
         new AlertDialog.Builder(this).setTitle("设置").setItems(choices, (d, which) -> {
             if (which == 0) {
                 hideLive = !hideLive;
