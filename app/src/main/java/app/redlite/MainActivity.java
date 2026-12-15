@@ -374,7 +374,7 @@ public final class MainActivity extends Activity {
 
     private void stopAllWebMedia() {
         if (webView == null) return;
-        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.muted=true;}catch(e){}});}catch(e){}})();", null);
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}});}catch(e){}})();", null);
         webView.onPause();
     }
 
