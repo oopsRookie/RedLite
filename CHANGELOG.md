@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- Removed duplicate app-owned bottom navigation; the official website navigation remains visible.
+- Replaced the top toolbar with a compact draggable floating settings control.
+- Added conservative responsive CSS guardrails for horizontal overflow and media sizing.
+
 ## 0.4.0
 - Added Batared-style 首页 / 直播 / 消息 / 主页 bottom tabs and a setting to hide the live tab.
 - Enabled third-party cookies, multiple windows and a Chrome desktop user agent to improve website login compatibility.
