@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.3
+- Reapply responsive media rules safely after dynamic page changes and browser history restoration; center single-image/video media without forcing multi-image galleries into a flex layout.
+- Disable video looping and pause media on page hide/background visibility changes; preserve WebView timers to avoid freezing SPA controls on return.
+- Keep the existing official-site desktop user agent and default WebView HTTP cache behavior.
+
+
 ## 0.8.2
 - Restore the previous responsive note-media sizing and centered contain behavior using narrowly scoped selectors, preserving the official multi-image layout.
 - Stop page media when background playback is disabled without pausing global WebView timers, preventing frozen SPA/player controls on foreground return.
