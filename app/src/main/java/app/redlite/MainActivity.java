@@ -1,17 +1,21 @@
 package app.redlite;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
+import android.os.Message;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.SafeBrowsingResponse;
@@ -23,41 +27,45 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.app.AlertDialog;
 import java.util.Locale;
 
-/**
- * RedLite 0.3.0 - a lightweight WebView shell for the official Xiaohongshu website.
- * The website owns its content, authentication and account actions.
- */
+/** RedLite 0.4.0: official Xiaohongshu website container with native navigation. */
 public final class MainActivity extends Activity {
-    // Retained preference keys for existing helper classes.
     static final String PREF = "redlite_settings", BG = "background_enabled", BOOT = "autostart_enabled", LIMIT = "cache_limit_mb";
-    private static final String HOME_URL = "https://www.xiaohongshu.com/";
+    private static final String PREFS = "redlite_ui";
+    private static final String HOME = "https://www.xiaohongshu.com/explore";
+    private static final String LIVE = "https://www.xiaohongshu.com/livelist";
+    private static final String MESSAGES = "https://www.xiaohongshu.com/chat";
     private static final int PICK_FILE = 4102;
-    private WebView webView;
+    private static final String DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    private WebView webView, popupWebView;
     private ProgressBar progress;
-    private TextView status;
     private ValueCallback<Uri[]> fileCallback;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+    private FrameLayout content;
+    private LinearLayout bottomBar;
+    private TextView liveTab;
+    private boolean hideLive;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        Window w = getWindow();
-        w.setStatusBarColor(Color.WHITE);
-        w.setNavigationBarColor(Color.WHITE);
-        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setNavigationBarColor(Color.WHITE);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        hideLive = getPreferences().getBoolean("hide_live", false);
         buildUi();
         configureWebView();
-        if (state == null) webView.loadUrl(HOME_URL);
-        else webView.restoreState(state);
+        if (state == null) webView.loadUrl(HOME); else webView.restoreState(state);
     }
+
+    private SharedPreferences getPreferences() { return getSharedPreferences(PREFS, MODE_PRIVATE); }
+    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
@@ -67,12 +75,11 @@ public final class MainActivity extends Activity {
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(14), dp(5), dp(10), dp(5));
-        toolbar.setBackgroundColor(Color.WHITE);
+        toolbar.setPadding(dp(14), dp(3), dp(8), dp(3));
         TextView brand = new TextView(this);
         brand.setText("RedLite");
-        brand.setTextColor(Color.rgb(235, 55, 78));
-        brand.setTextSize(20);
+        brand.setTextColor(Color.rgb(235,55,78));
+        brand.setTextSize(19);
         brand.setTypeface(null, 1);
         toolbar.addView(brand, new LinearLayout.LayoutParams(0, dp(44), 1));
         Button refresh = new Button(this);
@@ -83,46 +90,50 @@ public final class MainActivity extends Activity {
         settings.setText("设置");
         settings.setOnClickListener(v -> showSettings());
         toolbar.addView(settings);
-        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(52)));
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(48)));
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(235,55,78)));
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
 
-        FrameLayout content = new FrameLayout(this);
+        content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         webView = new WebView(this);
+        webView.setBackgroundColor(Color.WHITE);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         content.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        status = new TextView(this);
-        status.setTextColor(Color.DKGRAY);
-        status.setTextSize(15);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(dp(28), dp(20), dp(28), dp(20));
-        status.setBackgroundColor(Color.WHITE);
-        status.setVisibility(View.GONE);
-        content.addView(status, new FrameLayout.LayoutParams(-1, -1));
+        bottomBar = new LinearLayout(this);
+        bottomBar.setGravity(Gravity.CENTER);
+        bottomBar.setBackgroundColor(Color.WHITE);
+        bottomBar.setElevation(dp(6));
+        addTab("首页", HOME, true);
+        liveTab = addTab("直播", LIVE, false);
+        addTab("消息", MESSAGES, false);
+        addTab("主页", null, false);
+        applyTabVisibility();
+        root.addView(bottomBar, new LinearLayout.LayoutParams(-1, dp(50)));
+    }
 
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
-        bottom.setBackgroundColor(Color.WHITE);
-        String[] labels = {"首页", "发现", "消息", "我"};
-        for (String label : labels) {
-            TextView item = new TextView(this);
-            item.setText(label);
-            item.setTextSize(14);
-            item.setTextColor(Color.rgb(70,70,75));
-            item.setGravity(Gravity.CENTER);
-            item.setOnClickListener(v -> {
-                // Avoid guessing undocumented routes. Keep navigation on the official site;
-                // users can use its own tabs and links inside the page.
-                if (!HOME_URL.equals(webView.getUrl())) webView.loadUrl(HOME_URL);
-                else webView.evaluateJavascript("window.scrollTo(0,0)", null);
-            });
-            bottom.addView(item, new LinearLayout.LayoutParams(0, dp(48), 1));
-        }
-        root.addView(bottom, new LinearLayout.LayoutParams(-1, dp(48)));
+    private TextView addTab(String label, String url, boolean selected) {
+        TextView tab = new TextView(this);
+        tab.setText(label);
+        tab.setTextSize(14);
+        tab.setGravity(Gravity.CENTER);
+        tab.setFocusable(true);
+        tab.setContentDescription(label);
+        tab.setTextColor(selected ? Color.rgb(235,55,78) : Color.rgb(65,65,70));
+        tab.setOnClickListener(v -> {
+            if (url != null) webView.loadUrl(url);
+            else openMyProfile();
+        });
+        bottomBar.addView(tab, new LinearLayout.LayoutParams(0, dp(50), 1));
+        return tab;
+    }
+
+    private void applyTabVisibility() {
+        if (liveTab != null) liveTab.setVisibility(hideLive ? View.GONE : View.VISIBLE);
     }
 
     private void configureWebView() {
@@ -131,137 +142,190 @@ public final class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setLoadsImagesAutomatically(true);
-        s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setSupportMultipleWindows(false);
+        s.setBlockNetworkImage(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setSupportMultipleWindows(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString() + " RedLite/0.3.0");
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        s.setUserAgentString(DESKTOP_UA);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, false);
+        cookies.setAcceptThirdPartyCookies(webView, true);
 
         webView.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return routeUrl(request.getUrl().toString());
-            }
-            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return routeUrl(url);
-            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return routeUrl(request.getUrl().toString()); }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) { return routeUrl(url); }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                status.setVisibility(View.GONE);
                 progress.setVisibility(View.VISIBLE);
+                // Do not inject expensive scripts during the critical first paint.
             }
             @Override public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) showPageError();
+                if (request.isForMainFrame()) Toast.makeText(MainActivity.this, "网页加载失败，请检查网络后重试", Toast.LENGTH_SHORT).show();
             }
-            @Override public void onSafeBrowsingHit(WebView view, WebResourceRequest request,
-                    int threatType, SafeBrowsingResponse callback) {
-                callback.backToSafety(true);
-            }
+            @Override public void onSafeBrowsingHit(WebView view, WebResourceRequest request, int threatType, SafeBrowsingResponse callback) { callback.backToSafety(true); }
         });
+
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView view, int value) {
                 progress.setProgress(value);
                 progress.setVisibility(value >= 100 ? View.GONE : View.VISIBLE);
             }
-            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
-                    FileChooserParams params) {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                Intent intent = params.createIntent();
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
-                try {
-                    startActivityForResult(Intent.createChooser(intent, "选择要上传的文件"), PICK_FILE);
-                    return true;
-                } catch (ActivityNotFoundException e) {
-                    fileCallback = null;
-                    return false;
-                }
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                try { startActivityForResult(Intent.createChooser(intent, "选择文件"), PICK_FILE); return true; }
+                catch (ActivityNotFoundException e) { fileCallback = null; callback.onReceiveValue(null); return true; }
             }
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) { callback.onCustomViewHidden(); return; }
+                customView = view;
+                customViewCallback = callback;
+                ((ViewGroup)getWindow().getDecorView()).addView(view, new ViewGroup.LayoutParams(-1, -1));
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                getWindow().getDecorView().setSystemUiVisibility(5894 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                bottomBar.setVisibility(View.GONE);
+            }
+            @Override public void onHideCustomView() { hideVideoView(); }
+            @Override public boolean onCreateWindow(WebView view, boolean dialog, boolean userGesture, Message resultMsg) {
+                if (popupWebView != null) closePopup();
+                popupWebView = new WebView(MainActivity.this);
+                WebSettings ps = popupWebView.getSettings();
+                ps.setJavaScriptEnabled(true);
+                ps.setDomStorageEnabled(true);
+                ps.setUserAgentString(DESKTOP_UA);
+                popupWebView.setWebViewClient(new WebViewClient() {
+                    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return handlePopupUrl(r.getUrl()); }
+                    @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return handlePopupUrl(Uri.parse(u)); }
+                });
+                content.addView(popupWebView, new FrameLayout.LayoutParams(1, 1));
+                ((WebView.WebViewTransport)resultMsg.obj).setWebView(popupWebView);
+                resultMsg.sendToTarget();
+                return true;
+            }
+            @Override public void onCloseWindow(WebView window) { closePopup(); }
         });
-        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> {
-            try {
-                DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                request.setTitle(fileName(contentDisposition, url));
-                request.setDescription("由 RedLite 下载");
-                request.setMimeType(mimeType);
-                String cookie = CookieManager.getInstance().getCookie(url);
-                if (cookie != null) request.addRequestHeader("Cookie", cookie);
-                if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,
-                        fileName(contentDisposition, url));
-                ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(request);
-                Toast.makeText(this, "已加入系统下载队列", Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(this, "无法下载此文件：" + e.getMessage(), Toast.LENGTH_LONG).show();
+
+        webView.setDownloadListener((url, ua, disposition, mime, length) -> {
+            // WebView calls this for actual downloadable responses. Never convert ordinary media navigation into a download.
+            if (url == null || url.startsWith("blob:") || url.startsWith("data:")) {
+                Toast.makeText(this, "该网页资源暂不支持直接下载", Toast.LENGTH_SHORT).show();
+                return;
             }
+            String type = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
+            if (type.startsWith("video/") || type.startsWith("audio/")) {
+                Toast.makeText(this, "媒体由网页播放器处理；如需下载请使用页面提供的下载入口", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                req.setTitle(android.webkit.URLUtil.guessFileName(url, disposition, mime));
+                String cookie = CookieManager.getInstance().getCookie(url);
+                if (cookie != null) req.addRequestHeader("Cookie", cookie);
+                if (ua != null) req.addRequestHeader("User-Agent", ua);
+                req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, android.webkit.URLUtil.guessFileName(url, disposition, mime));
+                ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);
+                Toast.makeText(this, "已加入下载队列", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) { Toast.makeText(this, "下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
+    private boolean handlePopupUrl(Uri uri) {
+        if (uri == null) return true;
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if ("http".equals(scheme) || "https".equals(scheme)) {
+            if (isXhsHost(uri.getHost())) webView.loadUrl(uri.toString());
+            else openExternal(uri);
+            closePopup();
+        }
+        return true;
+    }
+    private void closePopup() {
+        if (popupWebView != null) {
+            content.removeView(popupWebView);
+            popupWebView.stopLoading();
+            popupWebView.destroy();
+            popupWebView = null;
+        }
+    }
+    private boolean isXhsHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.equals("xiaohongshu.com") || h.endsWith(".xiaohongshu.com") ||
+                h.equals("xhscdn.com") || h.endsWith(".xhscdn.com") ||
+                h.equals("xhslink.com") || h.endsWith(".xhslink.com") ||
+                h.equals("xhslink.cn") || h.endsWith(".xhslink.cn");
+    }
     private boolean routeUrl(String raw) {
         Uri uri;
         try { uri = Uri.parse(raw); } catch (Exception e) { return true; }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if ("http".equals(scheme) || "https".equals(scheme)) {
-            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-            if (host.equals("xiaohongshu.com") || host.endsWith(".xiaohongshu.com") ||
-                    host.equals("xhscdn.com") || host.endsWith(".xhscdn.com")) return false;
-            try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
-            catch (ActivityNotFoundException ignored) { }
+            if (isXhsHost(uri.getHost())) return false;
+            openExternal(uri);
             return true;
         }
+        if ("about".equals(scheme) || "blob".equals(scheme) || "data".equals(scheme) || "javascript".equals(scheme)) return false;
         if ("intent".equals(scheme)) {
             try {
                 Intent intent = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME);
-                if (intent.resolveActivity(getPackageManager()) != null) startActivity(intent);
+                Uri fallback = intent.getData();
+                if (fallback != null && ("https".equals(fallback.getScheme()) || "http".equals(fallback.getScheme())) && isXhsHost(fallback.getHost())) {
+                    webView.loadUrl(fallback.toString());
+                } else {
+                    String browserFallback = intent.getStringExtra("browser_fallback_url");
+                    if (browserFallback != null && isXhsHost(Uri.parse(browserFallback).getHost())) webView.loadUrl(browserFallback);
+                    else if (intent.resolveActivity(getPackageManager()) != null) startActivity(intent);
+                }
             } catch (Exception ignored) { }
-            return true;
         }
         return true;
     }
-
-    private String fileName(String disposition, String url) {
-        String name = null;
-        if (disposition != null) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("filename\\*=UTF-8''([^;]+)|filename=\"?([^\";]+)").matcher(disposition);
-            if (m.find()) name = m.group(1) != null ? Uri.decode(m.group(1)) : m.group(2);
-        }
-        if (name == null || name.trim().isEmpty()) {
-            String path = Uri.parse(url).getLastPathSegment();
-            name = path == null || path.isEmpty() ? "redlite_download" : path;
-        }
-        return name.replaceAll("[\\\\/:*?\"<>|]", "_");
+    private void openExternal(Uri uri) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+        catch (ActivityNotFoundException ignored) { Toast.makeText(this, "没有可打开此链接的应用", Toast.LENGTH_SHORT).show(); }
     }
-
-    private void showPageError() {
-        status.setText("网页暂时无法加载。请检查网络后点击下方按钮重试。\n\n小红书网页的可用性由官方服务、网络环境和设备兼容性决定。");
-        status.setVisibility(View.VISIBLE);
-        Button retry = new Button(this);
-        retry.setText("重新加载");
-        retry.setOnClickListener(v -> { status.setVisibility(View.GONE); webView.reload(); });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-        lp.bottomMargin = dp(36);
-        ((ViewGroup)webView.getParent()).addView(retry, lp);
+    private void openMyProfile() {
+        String js = "(function(){try{var s=window.__INITIAL_STATE__||{};var u=s.user||{};var i=u.userInfo||{};var id=i.userId||i.user_id;if(id){location.href='https://www.xiaohongshu.com/user/profile/'+encodeURIComponent(id);return;}var a=[].slice.call(document.querySelectorAll('a[href*=\"/user/profile/\"]'));for(var n=0;n<a.length;n++){var t=(a[n].innerText||'')+(a[n].getAttribute('aria-label')||'');if(t.indexOf('我')>=0||/avatar|user-info/i.test(String(a[n].className))){a[n].click();return;}}location.href='https://www.xiaohongshu.com/explore';}catch(e){}})();";
+        webView.evaluateJavascript(js, null);
+    }
+    private void hideVideoView() {
+        if (customView == null) return;
+        ((ViewGroup)getWindow().getDecorView()).removeView(customView);
+        customView = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        bottomBar.setVisibility(View.VISIBLE);
+        if (customViewCallback != null) { customViewCallback.onCustomViewHidden(); customViewCallback = null; }
     }
 
     private void showSettings() {
-        String[] choices = {"清理网页缓存（不会主动清除登录 Cookie）", "重新打开小红书首页", "关于 RedLite"};
+        String[] choices = {"隐藏底部「直播」入口：" + (hideLive ? "已开启" : "已关闭"), "清理网页缓存（保留登录 Cookie）", "重新打开首页", "关于 RedLite"};
         new AlertDialog.Builder(this).setTitle("设置").setItems(choices, (d, which) -> {
             if (which == 0) {
+                hideLive = !hideLive;
+                getPreferences().edit().putBoolean("hide_live", hideLive).apply();
+                applyTabVisibility();
+            } else if (which == 1) {
                 webView.clearCache(true);
-                Toast.makeText(this, "网页缓存已清理；登录状态保留", Toast.LENGTH_SHORT).show();
-            } else if (which == 1) webView.loadUrl(HOME_URL);
-            else new AlertDialog.Builder(this).setTitle("关于 RedLite")
-                    .setMessage("RedLite 0.3.0\n第三方网页容器，与小红书官方无关。登录、内容和互动由小红书官方网页提供。")
-                    .setPositiveButton("知道了", null).show();
+                Toast.makeText(this, "网页缓存已清理，登录 Cookie 保留", Toast.LENGTH_SHORT).show();
+            } else if (which == 2) webView.loadUrl(HOME);
+            else new AlertDialog.Builder(this).setTitle("关于 RedLite").setMessage("RedLite 0.4.0\n第三方小红书网页容器；登录与内容由官方网页提供。").setPositiveButton("知道了", null).show();
         }).setNegativeButton("关闭", null).show();
     }
 
@@ -270,35 +334,29 @@ public final class MainActivity extends Activity {
         if (requestCode == PICK_FILE && fileCallback != null) {
             Uri[] result = null;
             if (resultCode == RESULT_OK && data != null) {
-                Uri uri = data.getData();
-                if (uri != null) result = new Uri[]{uri};
+                if (data.getClipData() != null) {
+                    int n = data.getClipData().getItemCount(); result = new Uri[n];
+                    for (int i = 0; i < n; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+                } else if (data.getData() != null) result = new Uri[]{data.getData()};
             }
             fileCallback.onReceiveValue(result);
             fileCallback = null;
         }
     }
-
-    @Override protected void onSaveInstanceState(Bundle out) {
-        if (webView != null) webView.saveState(out);
-        super.onSaveInstanceState(out);
-    }
-
+    @Override protected void onSaveInstanceState(Bundle out) { if (webView != null) webView.saveState(out); super.onSaveInstanceState(out); }
     @Override public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        if (customView != null) { hideVideoView(); return; }
+        if (popupWebView != null) { closePopup(); return; }
+        if (webView != null && webView.canGoBack()) webView.goBack(); else super.onBackPressed();
     }
-
     @Override protected void onDestroy() {
         if (fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
+        closePopup();
+        if (customView != null) hideVideoView();
         if (webView != null) {
             CookieManager.getInstance().flush();
-            webView.stopLoading();
-            webView.setWebChromeClient(null);
-            webView.setWebViewClient(null);
-            webView.destroy();
+            webView.stopLoading(); webView.setWebChromeClient(null); webView.setWebViewClient(null); webView.destroy();
         }
         super.onDestroy();
     }
-
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
 }
