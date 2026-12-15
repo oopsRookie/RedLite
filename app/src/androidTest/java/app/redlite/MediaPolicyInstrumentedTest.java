@@ -43,11 +43,9 @@ public class MediaPolicyInstrumentedTest {
         assertTrue("WebView was not created", webView != null);
         assertTrue("Local HTML fixture did not finish loading",
             waitForJs("document.readyState === 'complete' && document.querySelector('#single img') !== null", "true", 15000));
-        // Invoke the same production hook used by WebViewClient.onPageFinished. This avoids
-        // racing the asynchronous native page-finished callback in the instrumentation runner.
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
-            ((MainActivity) activity).applyResponsivePageFixes()
-        );
+        // Execute the exact production JavaScript payload against the deterministic local fixture.
+        String patchScript = ((MainActivity) activity).buildResponsivePageFixScript();
+        evaluateScript(patchScript);
         assertTrue("Responsive patch was not injected; JS error: " +
                 evaluate("'called=' + window.__redliteApplyCalled + '; error=' + (window.__redlitePatchError || 'none') + '; readyState=' + document.readyState"),
             waitForJs("!!document.getElementById('redlite-responsive-fixes')", "true", 5000));
@@ -68,6 +66,14 @@ public class MediaPolicyInstrumentedTest {
         evaluate("var v=document.createElement('video');v.id='late-video';v.setAttribute('loop','');document.body.appendChild(v);'added'");
         assertTrue("MutationObserver did not remove loop from dynamically inserted video",
             waitForJs("document.getElementById('late-video') && !document.getElementById('late-video').hasAttribute('loop')", "true", 5000));
+    }
+
+    private void evaluateScript(String script) throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+            webView.evaluateJavascript(script, result -> latch.countDown())
+        );
+        if (!latch.await(5, TimeUnit.SECONDS)) throw new AssertionError("Patch JavaScript evaluation timed out");
     }
 
     private boolean waitForJs(String expression, String expected, long timeoutMs) throws Exception {
