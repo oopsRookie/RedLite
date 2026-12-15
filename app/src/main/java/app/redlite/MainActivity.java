@@ -327,12 +327,18 @@ public final class MainActivity extends Activity {
 
     private void applyResponsivePageFixes() {
         if (webView == null) return;
-        String js = "(function(){try{if(document.getElementById('redlite-responsive-fixes'))return;"
-            + "var css='.note-container .media-container{max-height:min(133.333vw,82vh)!important;width:100%!important}'+"
-            + "'.note-container .media-container img,.note-container .media-container video{width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin-left:auto!important;margin-right:auto!important}'+"
+        // Reinstall safely after SPA navigation / BFCache restore. One observer per document.
+        String js = "(function(){try{"
+            + "if(!document.getElementById('redlite-responsive-fixes')){"
+            + "var css='.note-container .media-container{width:100%!important;max-height:82vh!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}'+"
+            + "'.note-container .media-container img,.note-container .media-container video{display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin:0 auto!important;align-self:center!important;flex:0 1 auto!important}'+"
             + "'.note-container .media-container video{background:#000}'+"
-            + "'.note-container .media-container video:fullscreen,.note-container .media-container video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}';"
-            + "var st=document.createElement('style');st.id='redlite-responsive-fixes';st.textContent=css;document.head.appendChild(st);"
+            + "'.note-container .media-container video:fullscreen,.note-container .media-container video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}'+"
+            + "[class*=note-detail] [class*=media] img,[class*=noteDetail] [class*=media] img,[class*=note-detail] [class*=media] video,[class*=noteDetail] [class*=media] video{display:block!important;max-width:100%!important;max-height:82vh!important;width:auto!important;height:auto!important;object-fit:contain!important;margin-left:auto!important;margin-right:auto!important}';"
+            + "var st=document.createElement('style');st.id='redlite-responsive-fixes';st.textContent=css;(document.head||document.documentElement).appendChild(st);}"
+            + "function fixMedia(root){var scope=root&&root.querySelectorAll?root:document;scope.querySelectorAll('video').forEach(function(v){try{v.loop=false;v.removeAttribute('loop');if(!v.dataset.redliteEnded){v.dataset.redliteEnded='1';v.addEventListener('ended',function(){try{v.pause();}catch(e){}},false);}}catch(e){}});}"
+            + "fixMedia(document);if(!window.__redliteMediaObserver){window.__redliteMediaObserver=new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes&&m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('video'))fixMedia(n.parentNode||document);else fixMedia(n);}});});});window.__redliteMediaObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['loop']});}"
+            + "if(!window.__redliteLifecycle){window.__redliteLifecycle=1;var stop=function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});if(window.AudioContext){} }catch(e){}};document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('pagehide',stop);window.addEventListener('pageshow',function(){fixMedia(document);});}"
             + "}catch(e){}})();";
         webView.evaluateJavascript(js, null);
     }
@@ -396,9 +402,8 @@ public final class MainActivity extends Activity {
 
     private void stopAllWebMedia() {
         if (webView == null) return;
-        // Pause media in-page first, then suspend the WebView. Do not pause global WebView timers:
-        // pauseTimers() can freeze SPA/player state and leave media controls stuck after resume.
-        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.autoplay=false;m.removeAttribute('autoplay');m.pause();}catch(e){}});}catch(e){}})();",
+        // Pause HTML media before suspending the WebView. Never freeze process-wide WebView timers.
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');m.loop=false;m.removeAttribute('loop');}catch(e){}});if(document.hidden){document.querySelectorAll('video,audio').forEach(function(m){try{m.muted=true;}catch(e){}});}}catch(e){}})();",
             value -> { if (webView != null) webView.onPause(); });
     }
 
