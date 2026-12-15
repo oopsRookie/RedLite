@@ -38,6 +38,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
 
 /** RedLite 0.4.0: official Xiaohongshu website container with native navigation. */
 public final class MainActivity extends Activity {
@@ -47,7 +50,7 @@ public final class MainActivity extends Activity {
     private static final String LIVE = "https://www.xiaohongshu.com/livelist";
     private static final String MESSAGES = "https://www.xiaohongshu.com/chat";
     private static final int PICK_FILE = 4102;
-    private static final String DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     private WebView webView, popupWebView;
     private ProgressBar progress;
     private ValueCallback<Uri[]> fileCallback;
@@ -98,10 +101,10 @@ public final class MainActivity extends Activity {
         settingsFab.setText("⚙");
         settingsFab.setTextSize(16);
         settingsFab.setAlpha(0.48f);
-        settingsFab.setTextColor(Color.WHITE);
+        settingsFab.setTextColor(Color.DKGRAY);
         settingsFab.setGravity(Gravity.CENTER);
-        settingsFab.setBackgroundColor(Color.rgb(225, 65, 85));
-        settingsFab.setElevation(dp(8));
+        settingsFab.setBackgroundColor(Color.TRANSPARENT);
+        settingsFab.setElevation(0f);
         settingsFab.setContentDescription("RedLite 设置，长按或拖动可移动");
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         fp.rightMargin = dp(8);
@@ -158,7 +161,8 @@ public final class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setRenderPriority(WebSettings.RenderPriority.HIGH);
-        s.setUserAgentString(DESKTOP_UA);
+        s.setOffscreenPreRaster(true);
+        s.setUserAgentString(MOBILE_UA);
         webView.addJavascriptInterface(new MediaBridge(), BRIDGE_NAME);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -211,7 +215,7 @@ public final class MainActivity extends Activity {
                 WebSettings ps = popupWebView.getSettings();
                 ps.setJavaScriptEnabled(true);
                 ps.setDomStorageEnabled(true);
-                ps.setUserAgentString(DESKTOP_UA);
+                ps.setUserAgentString(MOBILE_UA);
                 popupWebView.setWebViewClient(new WebViewClient() {
                     @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return handlePopupUrl(r.getUrl()); }
                     @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return handlePopupUrl(Uri.parse(u)); }
@@ -336,11 +340,31 @@ public final class MainActivity extends Activity {
     }
 
     private final class MediaBridge {
-        @JavascriptInterface public void download(String rawUrl, String name) {
-            runOnUiThread(() -> enqueueMediaDownload(rawUrl, name));
-        }
+        @JavascriptInterface public void download(String rawUrl, String name) { runOnUiThread(() -> enqueueMediaDownload(rawUrl, name)); }
+        @JavascriptInterface public void showResources(String json) { runOnUiThread(() -> showResourcePicker(json)); }
     }
 
+    private void showResourcePicker(String json) {
+        try {
+            JSONArray array = new JSONArray(json);
+            ArrayList<JSONObject> items = new ArrayList<>();
+            ArrayList<String> labels = new ArrayList<>();
+            for (int i=0;i<array.length();i++) {
+                JSONObject item=array.optJSONObject(i); if(item==null) continue;
+                String url=item.optString("url","");
+                if(!url.startsWith("https://")&&!url.startsWith("http://")) continue;
+                items.add(item); String type=item.optString("type","资源");
+                String host=Uri.parse(url).getHost();
+                labels.add(("video".equals(type)?"🎬 ":"gif".equals(type)?"GIF ":"🖼 ")+item.optString("name",type)+" · "+(host==null?"资源":host)+(url.toLowerCase(Locale.ROOT).contains(".m3u8")?"（流媒体，可能无法直接下载）":""));
+            }
+            if(items.isEmpty()){Toast.makeText(this,"当前帖子未发现可直接下载的公开资源",Toast.LENGTH_SHORT).show();return;}
+            boolean[] checked=new boolean[items.size()];
+            new AlertDialog.Builder(this).setTitle("发现 "+items.size()+" 个资源")
+                .setMultiChoiceItems(labels.toArray(new String[0]),checked,(d,w,c)->checked[w]=c)
+                .setPositiveButton("下载所选",(d,w)->{int count=0;for(int i=0;i<items.size();i++)if(checked[i]){JSONObject item=items.get(i);enqueueMediaDownload(item.optString("url"),item.optString("type","redlite"));count++;}if(count==0)Toast.makeText(this,"未选择资源",Toast.LENGTH_SHORT).show();})
+                .setNegativeButton("取消",null).show();
+        } catch(Exception e){Toast.makeText(this,"无法解析当前页面资源",Toast.LENGTH_SHORT).show();}
+    }
     private void enqueueMediaDownload(String rawUrl, String prefix) {
         try {
             Uri uri = Uri.parse(rawUrl);
@@ -374,8 +398,7 @@ public final class MainActivity extends Activity {
 
     private void stopAllWebMedia() {
         if (webView == null) return;
-        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();}catch(e){}});}catch(e){}})();", null);
-        webView.onPause();
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});}catch(e){}})();", value -> { if(webView!=null) webView.onPause(); WebView.pauseTimers(); });
     }
 
     @Override protected void onPause() {
@@ -386,6 +409,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        WebView.resumeTimers();
         if (webView != null) webView.onResume();
         int minutes = getPreferences().getInt("playback_timer_minutes", 0);
         if (minutes > 0) {
@@ -405,8 +429,7 @@ public final class MainActivity extends Activity {
             "清理网页缓存（保留登录 Cookie）",
             "重新打开首页",
             "退出/下次启动时清理缓存：" + (getPreferences().getBoolean("clear_cache_on_exit", false) ? "已开启" : "已关闭"),
-            "下载当前帖子图片（按需）",
-            "下载当前帖子视频（按需）",
+            "预览并选择下载资源（图片 / GIF / 视频）",
             "关于 RedLite"
         };
         new AlertDialog.Builder(this).setTitle("设置").setItems(choices, (d, which) -> {
