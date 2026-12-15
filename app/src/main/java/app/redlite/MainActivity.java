@@ -325,7 +325,17 @@ public final class MainActivity extends Activity {
         if (customViewCallback != null) { customViewCallback.onCustomViewHidden(); customViewCallback = null; }
     }
 
-    private void applyResponsivePageFixes() { /* Preserve the official responsive layout; avoid injected reflow. */ }
+    private void applyResponsivePageFixes() {
+        if (webView == null) return;
+        String js = "(function(){try{if(document.getElementById('redlite-responsive-fixes'))return;"
+            + "var css='.note-container .media-container{max-height:min(133.333vw,82vh)!important;width:100%!important}'+"
+            + "'.note-container .media-container img,.note-container .media-container video{width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin-left:auto!important;margin-right:auto!important}'+"
+            + "'.note-container .media-container video{background:#000}'+"
+            + "'.note-container .media-container video:fullscreen,.note-container .media-container video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}';"
+            + "var st=document.createElement('style');st.id='redlite-responsive-fixes';st.textContent=css;document.head.appendChild(st);"
+            + "}catch(e){}})();";
+        webView.evaluateJavascript(js, null);
+    }
 
     private final class MediaBridge {
         @JavascriptInterface public void download(String rawUrl, String name) { runOnUiThread(() -> enqueueMediaDownload(rawUrl, name)); }
@@ -386,7 +396,10 @@ public final class MainActivity extends Activity {
 
     private void stopAllWebMedia() {
         if (webView == null) return;
-        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});}catch(e){}})();", value -> { if(webView!=null) webView.onPause(); webView.pauseTimers(); });
+        // Pause media in-page first, then suspend the WebView. Do not pause global WebView timers:
+        // pauseTimers() can freeze SPA/player state and leave media controls stuck after resume.
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.autoplay=false;m.removeAttribute('autoplay');m.pause();}catch(e){}});}catch(e){}})();",
+            value -> { if (webView != null) webView.onPause(); });
     }
 
     @Override protected void onPause() {
@@ -397,8 +410,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        webView.resumeTimers();
-        if (webView != null) webView.onResume();
+        if (webView != null) { webView.onResume(); webView.resumeTimers(); }
         int minutes = getPreferences().getInt("playback_timer_minutes", 0);
         if (minutes > 0) {
             if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
@@ -458,7 +470,7 @@ public final class MainActivity extends Activity {
                 webView.evaluateJavascript(js, null);
             } else {
                 new AlertDialog.Builder(this).setTitle("关于 RedLite")
-                    .setMessage("RedLite 0.8.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
+                    .setMessage("RedLite 0.8.2\\n第三方小红书网页容器；登录与内容由官方网页提供。")
                     .setPositiveButton("知道了", null).show();
             }
         }).setNegativeButton("关闭", null).show();
