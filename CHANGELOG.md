@@ -1,9 +1,10 @@
 # Changelog
 
+## 0.3.0
+- Replaced the static demo feed with the official Xiaohongshu website in WebView.
+- Added persistent first-party WebView cookies, DOM storage, upload file chooser and system download handling.
+- Added refresh, progress, back navigation, network error retry and cache settings.
+- Removed the misleading local demo-feed implementation.
+
 ## 0.2.0
-- Reworked home screen into a Xiaohongshu-inspired header, channel tabs and RecyclerView two-column staggered feed.
-- Added note detail preview, search/discover page, profile and settings entry.
-- Added optional foreground-service and boot-start settings.
-- Added media-cache quota selection and cache clearing, separated from persistent user data.
-- Added oldest-first media cache trimming utility.
-- Kept all content local/demo; no private platform endpoints.
+- Initial native UI prototype (contains local demo data; superseded by 0.3.0).
