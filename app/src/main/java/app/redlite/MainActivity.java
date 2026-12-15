@@ -229,7 +229,7 @@ public final class MainActivity extends Activity {
     private String fileName(String disposition, String url) {
         String name = null;
         if (disposition != null) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)").matcher(disposition);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("filename\\*=UTF-8''([^;]+)|filename=\"?([^\";]+)").matcher(disposition);
             if (m.find()) name = m.group(1) != null ? Uri.decode(m.group(1)) : m.group(2);
         }
         if (name == null || name.trim().isEmpty()) {
