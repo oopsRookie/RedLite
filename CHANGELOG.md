@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- Added responsive note-media sizing and centered full-screen video constraints.
+- Added clickable playback-rate and volume controls, double-tap/long-press seeking, and media download bridge for direct CDN URLs.
+- Disabled autoplay without a user gesture; pause videos when the app moves to background by default.
+- Added optional background playback and playback timer settings.
+
+
 ## 0.5.0
 - Removed duplicate app-owned bottom navigation; the official website navigation remains visible.
 - Replaced the top toolbar with a compact draggable floating settings control.
