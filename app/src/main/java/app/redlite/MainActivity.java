@@ -328,7 +328,7 @@ public final class MainActivity extends Activity {
     }
 
     String buildResponsivePageFixScript() {
-        return "(function(){try{"
+        return "(function(){try{window.__redliteApplyCalled=true;"
             + "if(!document.getElementById('redlite-responsive-fixes')){"
             + "var css='.note-container .media-container{width:100%!important;max-height:82vh!important;overflow:hidden!important}'+'.note-container .media-container:has(img:only-child),.note-container .media-container:has(video:only-child){display:grid!important;place-items:center!important}'+"
             + "'.note-container .media-container img,.note-container .media-container video{display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin:0 auto!important;align-self:center!important;flex:0 1 auto!important}'+"
@@ -338,7 +338,7 @@ public final class MainActivity extends Activity {
             + "var st=document.createElement('style');st.id='redlite-responsive-fixes';st.textContent=css;(document.head||document.documentElement).appendChild(st);}"
             + "function fixMedia(root){var scope=root&&root.querySelectorAll?root:document;scope.querySelectorAll('video').forEach(function(v){try{v.loop=false;v.removeAttribute('loop');if(!v.dataset.redliteEnded){v.dataset.redliteEnded='1';v.addEventListener('ended',function(){try{v.pause();}catch(e){}},false);}}catch(e){}});}"
             + "fixMedia(document);if(!window.__redliteMediaObserver){window.__redliteMediaObserver=new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes&&m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('video'))fixMedia(n.parentNode||document);else fixMedia(n);}});});});window.__redliteMediaObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['loop']});}"
-            + "if(!window.__redliteLifecycle){window.__redliteLifecycle=1;var stop=function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});if(window.AudioContext){} }catch(e){}};document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('pagehide',stop);window.addEventListener('pageshow',function(){fixMedia(document);});}"
+            + "if(!window.__redliteLifecycle){window.__redliteLifecycle=1;var stop=function(){try{if(window.RedLiteBridge&&window.RedLiteBridge.isBackgroundPlaybackAllowed&&window.RedLiteBridge.isBackgroundPlaybackAllowed())return;document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});if(window.AudioContext){} }catch(e){}};document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('pagehide',stop);window.addEventListener('pageshow',function(){fixMedia(document);});}"
             + "}catch(e){window.__redlitePatchError=String(e);}})();";
     }
 
@@ -348,6 +348,7 @@ public final class MainActivity extends Activity {
     }
 
     private final class MediaBridge {
+        @JavascriptInterface public boolean isBackgroundPlaybackAllowed() { return getPreferences().getBoolean("background_video", false); }
         @JavascriptInterface public void download(String rawUrl, String name) { runOnUiThread(() -> enqueueMediaDownload(rawUrl, name)); }
         @JavascriptInterface public void showResources(String json) { runOnUiThread(() -> showResourcePicker(json)); }
     }
