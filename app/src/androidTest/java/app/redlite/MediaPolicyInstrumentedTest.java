@@ -45,11 +45,9 @@ public class MediaPolicyInstrumentedTest {
             waitForJs("document.readyState === 'complete' && document.querySelector('#single img') !== null", "true", 15000));
         // Invoke the same production hook used by WebViewClient.onPageFinished. This avoids
         // racing the asynchronous native page-finished callback in the instrumentation runner.
-        java.lang.reflect.Method patch = MainActivity.class.getDeclaredMethod("applyResponsivePageFixes");
-        patch.setAccessible(true);
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
-            try { patch.invoke(activity); } catch (Exception e) { throw new RuntimeException(e); }
-        });
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+            ((MainActivity) activity).applyResponsivePageFixes()
+        );
         assertTrue("Responsive patch was not injected; JS error: " +
                 evaluate("'called=' + window.__redliteApplyCalled + '; error=' + (window.__redlitePatchError || 'none') + '; readyState=' + document.readyState"),
             waitForJs("!!document.getElementById('redlite-responsive-fixes')", "true", 5000));
