@@ -386,7 +386,7 @@ public final class MainActivity extends Activity {
 
     private void stopAllWebMedia() {
         if (webView == null) return;
-        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});}catch(e){}})();", value -> { if(webView!=null) webView.onPause(); WebView.pauseTimers(); });
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});}catch(e){}})();", value -> { if(webView!=null) webView.onPause(); webView.pauseTimers(); });
     }
 
     @Override protected void onPause() {
@@ -397,7 +397,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        WebView.resumeTimers();
+        webView.resumeTimers();
         if (webView != null) webView.onResume();
         int minutes = getPreferences().getInt("playback_timer_minutes", 0);
         if (minutes > 0) {
