@@ -37,6 +37,8 @@ import java.util.Locale;
  * The website owns its content, authentication and account actions.
  */
 public final class MainActivity extends Activity {
+    // Retained preference keys for existing helper classes.
+    static final String PREF = "redlite_settings", BG = "background_enabled", BOOT = "autostart_enabled", LIMIT = "cache_limit_mb";
     private static final String HOME_URL = "https://www.xiaohongshu.com/";
     private static final int PICK_FILE = 4102;
     private WebView webView;
