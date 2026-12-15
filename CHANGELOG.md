@@ -1,11 +1,18 @@
 # Changelog
 
+## 0.7.0
+- Upgrade in-app Xiaohongshu HTTP navigations to HTTPS and add narrowly scoped legacy cleartext compatibility for Xiaohongshu/CDN domains.
+- Remove injected image/video overlay controls that covered avatars, icons and media.
+- Add on-demand current-note image and direct-video download actions under Settings; improve common media filename extensions.
+- Pause both audio and video when background playback is disabled, and resume the WebView lifecycle correctly.
+- Add an optional clear-web-cache-on-exit/startup setting while preserving login cookies.
+- Keep responsive CSS-only media sizing and make the floating settings affordance less prominent.
+
 ## 0.6.0
 - Added responsive note-media sizing and centered full-screen video constraints.
 - Added clickable playback-rate and volume controls, double-tap/long-press seeking, and media download bridge for direct CDN URLs.
 - Disabled autoplay without a user gesture; pause videos when the app moves to background by default.
 - Added optional background playback and playback timer settings.
-
 
 ## 0.5.0
 - Removed duplicate app-owned bottom navigation; the official website navigation remains visible.
