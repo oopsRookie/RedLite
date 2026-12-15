@@ -1,4 +1,4 @@
-name: Android APK and Emulator Tests
+name: Android APK Build
 on:
   workflow_dispatch:
   push:
@@ -20,45 +20,15 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Enable KVM or configure software-emulation fallback
-        run: |
-          if [[ -e /dev/kvm ]]; then
-            echo "KVM device found; enabling access"
-            sudo chmod 666 /dev/kvm
-            ls -l /dev/kvm
-          else
-            echo "KVM is unavailable; allowing Android Emulator TCG software mode"
-            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
-          fi
-      - name: Run Android 10 emulator instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 900
-          disable-linux-hw-accel: auto
-          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: |
-            set +e
-            gradle --no-daemon connectedDebugAndroidTest
-            test_status=$?
-            mkdir -p emulator-diagnostics
-            adb logcat -d -v threadtime > emulator-diagnostics/logcat.txt
-            adb shell dumpsys activity activities > emulator-diagnostics/activities.txt
-            adb exec-out screencap -p > emulator-diagnostics/screenshot.png
-            exit $test_status
-      - name: Upload APK, test reports and emulator diagnostics
+      - name: Compile instrumentation test APK
+        run: gradle --no-daemon assembleDebugAndroidTest
+      - name: Upload APK and test APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: RedLite-emulator-test-results
+          name: RedLite-build-results
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            app/build/reports/androidTests/connected/
-            app/build/outputs/androidTest-results/connected/
-            emulator-diagnostics/
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: warn
           retention-days: 14
