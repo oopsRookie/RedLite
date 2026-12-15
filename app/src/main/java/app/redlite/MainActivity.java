@@ -443,7 +443,7 @@ public final class MainActivity extends Activity {
                 webView.evaluateJavascript("(function(){var u=[...new Set([].slice.call(document.querySelectorAll('video')).map(function(v){return v.currentSrc||v.src;}).filter(function(x){return x&&/^https?:/i.test(x);} ))];if(!u.length){alert('当前页面没有可直接下载的视频地址');return;}u.forEach(function(x){window.RedLiteBridge.download(x,'redlite-video');});})();", null);
             } else {
                 new AlertDialog.Builder(this).setTitle("关于 RedLite")
-                    .setMessage("RedLite 0.6.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
+                    .setMessage("RedLite 0.7.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
                     .setPositiveButton("知道了", null).show();
             }
         }).setNegativeButton("关闭", null).show();
