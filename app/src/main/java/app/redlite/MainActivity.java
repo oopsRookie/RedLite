@@ -253,7 +253,7 @@ public final class MainActivity extends Activity {
         if (uri == null) return true;
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if ("http".equals(scheme) || "https".equals(scheme)) {
-            if (isXhsHost(uri.getHost())) webView.loadUrl(uri.toString());
+            if (isXhsHost(uri.getHost())) webView.loadUrl("http".equals(scheme) ? uri.buildUpon().scheme("https").build().toString() : uri.toString());
             else openExternal(uri);
             closePopup();
         }
@@ -347,10 +347,21 @@ public final class MainActivity extends Activity {
             if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) || !isXhsHost(uri.getHost()) && (uri.getHost()==null || !uri.getHost().toLowerCase(Locale.ROOT).endsWith("xhscdn.com"))) {
                 Toast.makeText(this, "仅支持下载小红书页面提供的媒体资源", Toast.LENGTH_SHORT).show(); return;
             }
-            String file = URLUtil.guessFileName(rawUrl, null, null);
-            if (file == null || file.trim().isEmpty() || file.equals("downloadfile")) file = prefix + "-" + System.currentTimeMillis();
+            String path = uri.getLastPathSegment();
+            String file = path == null ? "" : path;
+            if (file.isEmpty() || !file.contains(".")) {
+                String lower = rawUrl.toLowerCase(Locale.ROOT);
+                String ext = lower.contains(".gif") ? ".gif" : lower.contains(".webp") ? ".webp" : lower.contains(".png") ? ".png" : lower.contains(".mp4") ? ".mp4" : ".jpg";
+                file = prefix + "-" + System.currentTimeMillis() + ext;
+            }
+            file = file.replaceAll("[^a-zA-Z0-9._-]", "_");
             DownloadManager.Request req = new DownloadManager.Request(uri);
             req.setTitle(file);
+            if (file.toLowerCase(Locale.ROOT).endsWith(".gif")) req.setMimeType("image/gif");
+            else if (file.toLowerCase(Locale.ROOT).endsWith(".webp")) req.setMimeType("image/webp");
+            else if (file.toLowerCase(Locale.ROOT).endsWith(".png")) req.setMimeType("image/png");
+            else if (file.toLowerCase(Locale.ROOT).endsWith(".mp4")) req.setMimeType("video/mp4");
+            else if (file.toLowerCase(Locale.ROOT).endsWith(".jpg") || file.toLowerCase(Locale.ROOT).endsWith(".jpeg")) req.setMimeType("image/jpeg");
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if (cookie != null) req.addRequestHeader("Cookie", cookie);
@@ -394,6 +405,8 @@ public final class MainActivity extends Activity {
             "清理网页缓存（保留登录 Cookie）",
             "重新打开首页",
             "退出/下次启动时清理缓存：" + (getPreferences().getBoolean("clear_cache_on_exit", false) ? "已开启" : "已关闭"),
+            "下载当前帖子图片（按需）",
+            "下载当前帖子视频（按需）",
             "关于 RedLite"
         };
         new AlertDialog.Builder(this).setTitle("设置").setItems(choices, (d, which) -> {
@@ -419,11 +432,15 @@ public final class MainActivity extends Activity {
                 webView.clearCache(true);
                 Toast.makeText(this, "网页缓存已清理，登录 Cookie 保留", Toast.LENGTH_SHORT).show();
             } else if (which == 3) {
+                webView.loadUrl(HOME);
+            } else if (which == 4) {
                 boolean enabled = !getPreferences().getBoolean("clear_cache_on_exit", false);
                 getPreferences().edit().putBoolean("clear_cache_on_exit", enabled).apply();
                 Toast.makeText(this, "退出/启动清理缓存" + (enabled ? "已开启" : "已关闭"), Toast.LENGTH_SHORT).show();
-            } else if (which == 4) {
-                webView.loadUrl(HOME);
+            } else if (which == 5) {
+                webView.evaluateJavascript("(function(){var a=[].slice.call(document.querySelectorAll('article img,.note-container img'));var u=[...new Set(a.filter(function(i){return i.complete&&i.naturalWidth>180&&i.naturalHeight>180&&!/avatar|icon|logo/i.test((i.alt||'')+' '+(i.className||''));}).map(function(i){return i.currentSrc||i.src;}).filter(Boolean))];if(!u.length){alert('当前页面没有可识别的帖子图片');return;}u.forEach(function(x){window.RedLiteBridge.download(x,'redlite-image');});})();", null);
+            } else if (which == 6) {
+                webView.evaluateJavascript("(function(){var u=[...new Set([].slice.call(document.querySelectorAll('video')).map(function(v){return v.currentSrc||v.src;}).filter(function(x){return x&&/^https?:/i.test(x);} ))];if(!u.length){alert('当前页面没有可直接下载的视频地址');return;}u.forEach(function(x){window.RedLiteBridge.download(x,'redlite-video');});})();", null);
             } else {
                 new AlertDialog.Builder(this).setTitle("关于 RedLite")
                     .setMessage("RedLite 0.6.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
