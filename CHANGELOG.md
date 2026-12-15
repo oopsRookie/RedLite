@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+- Added Batared-style 首页 / 直播 / 消息 / 主页 bottom tabs and a setting to hide the live tab.
+- Enabled third-party cookies, multiple windows and a Chrome desktop user agent to improve website login compatibility.
+- Added popup-window routing, HTML5 full-screen video handling and multi-file upload selection.
+- Prevented audio/video MIME responses from being blindly passed to DownloadManager.
+- Enabled hardware acceleration and avoided expensive first-paint script injection.
+
 ## 0.3.0
 - Replaced the static demo feed with the official Xiaohongshu website in WebView.
 - Added persistent first-party WebView cookies, DOM storage, upload file chooser and system download handling.
