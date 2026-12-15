@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK and Emulator Tests
 on:
   workflow_dispatch:
   push:
@@ -6,8 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -19,8 +20,33 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Run Android 10 emulator instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: RedLite-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set +e
+            gradle --no-daemon connectedDebugAndroidTest
+            test_status=$?
+            mkdir -p emulator-diagnostics
+            adb logcat -d -v threadtime > emulator-diagnostics/logcat.txt
+            adb shell dumpsys activity activities > emulator-diagnostics/activities.txt
+            adb exec-out screencap -p > emulator-diagnostics/screenshot.png
+            exit $test_status
+      - name: Upload APK, test reports and emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RedLite-emulator-test-results
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            emulator-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
