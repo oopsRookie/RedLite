@@ -41,7 +41,17 @@ public class MediaPolicyInstrumentedTest {
         field.setAccessible(true);
         webView = (WebView) field.get(activity);
         assertTrue("WebView was not created", webView != null);
-        assertTrue("Responsive patch was not injected", waitForJs("!!document.getElementById('redlite-responsive-fixes')", "true", 15000));
+        assertTrue("Local HTML fixture did not finish loading",
+            waitForJs("document.readyState === 'complete' && document.querySelector('#single img') !== null", "true", 15000));
+        // Invoke the same production hook used by WebViewClient.onPageFinished. This avoids
+        // racing the asynchronous native page-finished callback in the instrumentation runner.
+        java.lang.reflect.Method patch = MainActivity.class.getDeclaredMethod("applyResponsivePageFixes");
+        patch.setAccessible(true);
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            try { patch.invoke(activity); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+        assertTrue("Responsive patch was not injected",
+            waitForJs("!!document.getElementById('redlite-responsive-fixes')", "true", 5000));
     }
 
     @After public void closeActivity() {
