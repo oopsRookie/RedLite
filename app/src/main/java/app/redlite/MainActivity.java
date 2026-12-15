@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
         hideLive = getPreferences().getBoolean("hide_live", false);
         buildUi();
         configureWebView();
+        if (getPreferences().getBoolean("clear_cache_on_exit", false)) webView.clearCache(true);
         if (state == null) webView.loadUrl(HOME); else webView.restoreState(state);
     }
 
@@ -95,7 +96,8 @@ public final class MainActivity extends Activity {
         // Compact draggable settings affordance; no app-owned navigation row.
         settingsFab = new TextView(this);
         settingsFab.setText("⚙");
-        settingsFab.setTextSize(19);
+        settingsFab.setTextSize(16);
+        settingsFab.setAlpha(0.48f);
         settingsFab.setTextColor(Color.WHITE);
         settingsFab.setGravity(Gravity.CENTER);
         settingsFab.setBackgroundColor(Color.rgb(225, 65, 85));
@@ -153,7 +155,7 @@ public final class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setRenderPriority(WebSettings.RenderPriority.HIGH);
         s.setUserAgentString(DESKTOP_UA);
@@ -278,7 +280,10 @@ public final class MainActivity extends Activity {
         try { uri = Uri.parse(raw); } catch (Exception e) { return true; }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if ("http".equals(scheme) || "https".equals(scheme)) {
-            if (isXhsHost(uri.getHost())) return false;
+            if (isXhsHost(uri.getHost())) {
+                if ("http".equals(scheme)) { webView.loadUrl(uri.buildUpon().scheme("https").build().toString()); return true; }
+                return false;
+            }
             openExternal(uri);
             return true;
         }
@@ -317,28 +322,16 @@ public final class MainActivity extends Activity {
     }
 
     private void applyResponsivePageFixes() {
-        String js = "(function(){try{" +
-            "if(window.__redliteEnhanceInstalled)return;window.__redliteEnhanceInstalled=true;" +
-            "var css='html,body{max-width:100vw!important;overflow-x:hidden!important}*{box-sizing:border-box}'+" +
-            " 'img,video,canvas,iframe{max-width:100%!important}'+ " +
-            " '.note-container .media-container{max-height:min(133.333vw,82vh)!important;width:100%!important}'+ " +
-            " '.note-container .media-container img,.note-container .media-container video{width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin-left:auto!important;margin-right:auto!important}'+ " +
-            " 'video{object-fit:contain!important;max-height:82vh!important;background:#000}'+ " +
-            " 'video:fullscreen,video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}'+ " +
-            " '[role=dialog],[class*=dialog],[class*=Dialog],[class*=modal],[class*=Modal]{max-width:100vw!important;overflow-y:auto!important}';" +
-            "var st=document.getElementById('redlite-responsive-fixes');if(!st){st=document.createElement('style');st.id='redlite-responsive-fixes';document.documentElement.appendChild(st);}st.textContent=css;" +
-            "function enhance(){document.querySelectorAll('video').forEach(function(v){v.setAttribute('playsinline','');v.playsInline=true;v.muted=false;v.defaultMuted=false;v.style.objectFit='contain';" +
-            "if(!v.dataset.redliteBound){v.dataset.redliteBound='1';v.addEventListener('play',function(){if(document.hidden)v.pause();});" +
-            "var down=0,origin=0,side=0,timer=null;v.addEventListener('touchstart',function(e){if(!e.touches||!e.touches.length)return;down=Date.now();origin=e.touches[0].clientX;side=origin<innerWidth/2?-1:1;timer=setTimeout(function(){v.currentTime=Math.max(0,v.currentTime+side*10);},450);},{passive:true});" +
-            "v.addEventListener('touchend',function(){if(timer)clearTimeout(timer);timer=null;},{passive:true});" +
-            "v.addEventListener('dblclick',function(e){var r=v.getBoundingClientRect();v.currentTime=Math.max(0,Math.min(v.duration||1,v.currentTime+(e.clientX<r.left+r.width/2?-10:10)));});" +
-            "var wrap=v.parentElement;if(wrap&&!wrap.querySelector('.redlite-video-tools')){var tools=document.createElement('div');tools.className='redlite-video-tools';tools.style.cssText='position:absolute;z-index:99999;right:8px;top:8px;display:flex;gap:6px;align-items:center';" +
-            "var rate=document.createElement('button');rate.textContent='1×';rate.style.cssText='background:#222b;color:white;border:0;border-radius:14px;padding:6px 9px';rate.onclick=function(e){e.stopPropagation();var a=[1,1.25,1.5,2,0.75];var i=a.indexOf(v.playbackRate);v.playbackRate=a[(i+1)%a.length];rate.textContent=v.playbackRate+'×';};" +
-            "var vol=document.createElement('button');vol.textContent='音量';vol.style.cssText=rate.style.cssText;vol.onclick=function(e){e.stopPropagation();v.muted=false;v.volume=v.volume>=0.99?0.5:Math.min(1,v.volume+0.25);vol.textContent='音量 '+Math.round(v.volume*100)+'%';};" +
-            "var dl=document.createElement('button');dl.textContent='下载';dl.style.cssText=rate.style.cssText;dl.onclick=function(e){e.stopPropagation();var s=v.currentSrc||v.src;if(s)window."+BRIDGE_NAME+".download(s,'redlite-video');};tools.append(rate,vol,dl);if(getComputedStyle(wrap).position==='static')wrap.style.position='relative';wrap.appendChild(tools);}}});" +
-            "document.querySelectorAll('.note-container img').forEach(function(im){var host=im.parentElement;if(!host||host.querySelector('.redlite-image-download'))return;if(getComputedStyle(host).position==='static')host.style.position='relative';var b=document.createElement('button');b.className='redlite-image-download';b.textContent='下载图片';b.style.cssText='position:absolute;right:8px;bottom:8px;z-index:99999;background:#222b;color:#fff;border:0;border-radius:16px;padding:7px 10px';b.onclick=function(e){e.preventDefault();e.stopPropagation();var s=im.currentSrc||im.src;if(s)window."+BRIDGE_NAME+".download(s,'redlite-image');};host.appendChild(b);});}" +
-            "enhance();if(window.__redliteObserver)window.__redliteObserver.disconnect();window.__redliteObserver=new MutationObserver(enhance);window.__redliteObserver.observe(document.documentElement,{childList:true,subtree:true});" +
-            "}catch(e){}})();";
+        // CSS-only layout guardrails; no permanent controls are injected into avatars or media.
+        String js = "(function(){try{var css='html,body{max-width:100vw!important;overflow-x:hidden!important}*{box-sizing:border-box}'+"
+            + "'img,video,canvas,iframe{max-width:100%!important}'+"
+            + "'.note-container .media-container{max-height:min(133.333vw,82vh)!important;width:100%!important}'+"
+            + "'.note-container .media-container img,.note-container .media-container video{width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin:auto!important}'+"
+            + "'video{object-fit:contain!important;max-height:82vh!important;background:#000}'+"
+            + "'video:fullscreen,video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}'+"
+            + "'[role=dialog],[class*=dialog],[class*=Dialog],[class*=modal],[class*=Modal]{max-width:100vw!important;overflow-y:auto!important}';"
+            + "var st=document.getElementById('redlite-responsive-fixes');if(!st){st=document.createElement('style');st.id='redlite-responsive-fixes';document.documentElement.appendChild(st);}st.textContent=css;"
+            + "}catch(e){}})();";
         webView.evaluateJavascript(js, null);
     }
 
@@ -368,19 +361,28 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { Toast.makeText(this, "下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show(); }
     }
 
+    private void stopAllWebMedia() {
+        if (webView == null) return;
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.muted=true;}catch(e){}});}catch(e){}})();", null);
+        webView.onPause();
+    }
+
     @Override protected void onPause() {
-        super.onPause();
-        boolean backgroundAllowed = getPreferences().getBoolean("background_video", false);
-        if (!backgroundAllowed && webView != null) webView.evaluateJavascript("(function(){document.querySelectorAll('video').forEach(function(v){v.pause();});})();", null);
+        if (!getPreferences().getBoolean("background_video", false)) stopAllWebMedia();
         if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
+        super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (webView != null) webView.onResume();
         int minutes = getPreferences().getInt("playback_timer_minutes", 0);
         if (minutes > 0) {
             if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
-            playbackStopper = () -> { if (webView != null) webView.evaluateJavascript("(function(){document.querySelectorAll('video').forEach(function(v){v.pause();});})();", null); Toast.makeText(this, "已到达定时播放时长，视频已暂停", Toast.LENGTH_SHORT).show(); };
+            playbackStopper = () -> {
+                stopAllWebMedia();
+                Toast.makeText(this, "已到达定时播放时长，媒体已暂停", Toast.LENGTH_SHORT).show();
+            };
             playbackHandler.postDelayed(playbackStopper, minutes * 60L * 1000L);
         }
     }
@@ -391,6 +393,7 @@ public final class MainActivity extends Activity {
             "定时播放时长：" + getPreferences().getInt("playback_timer_minutes", 0) + " 分钟",
             "清理网页缓存（保留登录 Cookie）",
             "重新打开首页",
+            "退出/下次启动时清理缓存：" + (getPreferences().getBoolean("clear_cache_on_exit", false) ? "已开启" : "已关闭"),
             "关于 RedLite"
         };
         new AlertDialog.Builder(this).setTitle("设置").setItems(choices, (d, which) -> {
@@ -416,6 +419,10 @@ public final class MainActivity extends Activity {
                 webView.clearCache(true);
                 Toast.makeText(this, "网页缓存已清理，登录 Cookie 保留", Toast.LENGTH_SHORT).show();
             } else if (which == 3) {
+                boolean enabled = !getPreferences().getBoolean("clear_cache_on_exit", false);
+                getPreferences().edit().putBoolean("clear_cache_on_exit", enabled).apply();
+                Toast.makeText(this, "退出/启动清理缓存" + (enabled ? "已开启" : "已关闭"), Toast.LENGTH_SHORT).show();
+            } else if (which == 4) {
                 webView.loadUrl(HOME);
             } else {
                 new AlertDialog.Builder(this).setTitle("关于 RedLite")
@@ -450,6 +457,7 @@ public final class MainActivity extends Activity {
         closePopup();
         if (customView != null) hideVideoView();
         if (webView != null) {
+            if (getPreferences().getBoolean("clear_cache_on_exit", false)) webView.clearCache(true);
             CookieManager.getInstance().flush();
             webView.stopLoading(); webView.setWebChromeClient(null); webView.setWebViewClient(null); webView.destroy();
         }
