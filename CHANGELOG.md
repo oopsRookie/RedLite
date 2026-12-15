@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+- Restore the previously used desktop web user agent after the mobile user agent caused Xiaohongshu to route the embedded browser into its app-download flow; retain normal website login and cookie support.
+
+
 ## 0.8.0
 - Switch to a mobile Chrome user agent so the app requests the mobile web experience instead of the desktop QR-login layout.
 - Suspend WebView media and JavaScript timers when background playback is disabled; resume WebView timers on foreground return.
