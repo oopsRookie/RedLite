@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
         s.setBlockNetworkImage(false);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMediaPlaybackRequiresUserGesture(true);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(false);
@@ -386,17 +386,42 @@ public final class MainActivity extends Activity {
     }
 
     private void showSettings() {
-        String[] choices = {"允许后台播放：" + (getPreferences().getBoolean("background_video", false) ? "已开启" : "已关闭"), "定时播放时长：" + getPreferences().getInt("playback_timer_minutes", 0) + " 分钟", "清理网页缓存（保留登录 Cookie）", "重新打开首页", "关于 RedLite"};
+        String[] choices = {
+            "允许后台播放：" + (getPreferences().getBoolean("background_video", false) ? "已开启" : "已关闭"),
+            "定时播放时长：" + getPreferences().getInt("playback_timer_minutes", 0) + " 分钟",
+            "清理网页缓存（保留登录 Cookie）",
+            "重新打开首页",
+            "关于 RedLite"
+        };
         new AlertDialog.Builder(this).setTitle("设置").setItems(choices, (d, which) -> {
             if (which == 0) {
-                hideLive = !hideLive;
-                getPreferences().edit().putBoolean("hide_live", hideLive).apply();
-                applyTabVisibility();
+                boolean enabled = !getPreferences().getBoolean("background_video", false);
+                getPreferences().edit().putBoolean("background_video", enabled).apply();
+                Toast.makeText(this, "后台播放" + (enabled ? "已开启" : "已关闭"), Toast.LENGTH_SHORT).show();
             } else if (which == 1) {
+                final String[] labels = {"关闭", "15 分钟", "30 分钟", "60 分钟", "90 分钟"};
+                final int[] values = {0, 15, 30, 60, 90};
+                new AlertDialog.Builder(this).setTitle("定时播放").setItems(labels, (dialog, index) -> {
+                    getPreferences().edit().putInt("playback_timer_minutes", values[index]).apply();
+                    if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
+                    if (values[index] > 0) {
+                        playbackStopper = () -> {
+                            if (webView != null) webView.evaluateJavascript("(function(){document.querySelectorAll('video').forEach(function(v){v.pause();});})();", null);
+                            Toast.makeText(this, "已到达定时播放时长，视频已暂停", Toast.LENGTH_SHORT).show();
+                        };
+                        playbackHandler.postDelayed(playbackStopper, values[index] * 60L * 1000L);
+                    }
+                }).show();
+            } else if (which == 2) {
                 webView.clearCache(true);
                 Toast.makeText(this, "网页缓存已清理，登录 Cookie 保留", Toast.LENGTH_SHORT).show();
-            } else if (which == 2) webView.loadUrl(HOME);
-            else new AlertDialog.Builder(this).setTitle("关于 RedLite").setMessage("RedLite 0.5.0\n第三方小红书网页容器；登录与内容由官方网页提供。").setPositiveButton("知道了", null).show();
+            } else if (which == 3) {
+                webView.loadUrl(HOME);
+            } else {
+                new AlertDialog.Builder(this).setTitle("关于 RedLite")
+                    .setMessage("RedLite 0.6.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
+                    .setPositiveButton("知道了", null).show();
+            }
         }).setNegativeButton("关闭", null).show();
     }
 
