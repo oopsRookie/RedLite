@@ -49,8 +49,7 @@ public final class MainActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private FrameLayout content;
-    private LinearLayout bottomBar;
-    private TextView liveTab;
+    private TextView settingsFab;
     private boolean hideLive;
 
     @Override public void onCreate(Bundle state) {
@@ -73,25 +72,6 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(Color.WHITE);
         setContentView(root);
 
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(14), dp(3), dp(8), dp(3));
-        TextView brand = new TextView(this);
-        brand.setText("RedLite");
-        brand.setTextColor(Color.rgb(235,55,78));
-        brand.setTextSize(19);
-        brand.setTypeface(null, 1);
-        toolbar.addView(brand, new LinearLayout.LayoutParams(0, dp(44), 1));
-        Button refresh = new Button(this);
-        refresh.setText("刷新");
-        refresh.setOnClickListener(v -> webView.reload());
-        toolbar.addView(refresh);
-        Button settings = new Button(this);
-        settings.setText("设置");
-        settings.setOnClickListener(v -> showSettings());
-        toolbar.addView(settings);
-        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(48)));
-
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(235,55,78)));
@@ -104,37 +84,50 @@ public final class MainActivity extends Activity {
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         content.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
-        bottomBar = new LinearLayout(this);
-        bottomBar.setGravity(Gravity.CENTER);
-        bottomBar.setBackgroundColor(Color.WHITE);
-        bottomBar.setElevation(dp(6));
-        addTab("首页", HOME, true);
-        liveTab = addTab("直播", LIVE, false);
-        addTab("消息", MESSAGES, false);
-        addTab("主页", null, false);
-        applyTabVisibility();
-        root.addView(bottomBar, new LinearLayout.LayoutParams(-1, dp(50)));
-    }
-
-    private TextView addTab(String label, String url, boolean selected) {
-        TextView tab = new TextView(this);
-        tab.setText(label);
-        tab.setTextSize(14);
-        tab.setGravity(Gravity.CENTER);
-        tab.setFocusable(true);
-        tab.setContentDescription(label);
-        tab.setTextColor(selected ? Color.rgb(235,55,78) : Color.rgb(65,65,70));
-        tab.setOnClickListener(v -> {
-            if (url != null) webView.loadUrl(url);
-            else openMyProfile();
+        // Compact draggable settings affordance; no app-owned navigation row.
+        settingsFab = new TextView(this);
+        settingsFab.setText("⚙");
+        settingsFab.setTextSize(19);
+        settingsFab.setTextColor(Color.WHITE);
+        settingsFab.setGravity(Gravity.CENTER);
+        settingsFab.setBackgroundColor(Color.rgb(225, 65, 85));
+        settingsFab.setElevation(dp(8));
+        settingsFab.setContentDescription("RedLite 设置，长按或拖动可移动");
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        fp.rightMargin = dp(8);
+        content.addView(settingsFab, fp);
+        settingsFab.setOnClickListener(v -> showSettings());
+        settingsFab.setOnTouchListener(new View.OnTouchListener() {
+            float downX, downY, startX, startY;
+            boolean moved;
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) v.getLayoutParams();
+                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = e.getRawX(); downY = e.getRawY();
+                    startX = p.rightMargin; startY = p.topMargin;
+                    moved = false; return true;
+                }
+                if (e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+                    int dx = (int)(e.getRawX() - downX), dy = (int)(e.getRawY() - downY);
+                    if (Math.abs(dx) + Math.abs(dy) > dp(5)) moved = true;
+                    if (moved) {
+                        p.gravity = Gravity.TOP | Gravity.RIGHT;
+                        p.rightMargin = Math.max(0, Math.min(content.getWidth() - v.getWidth(), (int)startX - dx));
+                        p.topMargin = Math.max(0, Math.min(content.getHeight() - v.getHeight(), (int)startY + dy));
+                        v.setLayoutParams(p);
+                    }
+                    return true;
+                }
+                if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+                    if (!moved) v.performClick();
+                    return true;
+                }
+                return true;
+            }
         });
-        bottomBar.addView(tab, new LinearLayout.LayoutParams(0, dp(50), 1));
-        return tab;
     }
 
-    private void applyTabVisibility() {
-        if (liveTab != null) liveTab.setVisibility(hideLive ? View.GONE : View.VISIBLE);
-    }
+    private void applyTabVisibility() { /* Official website navigation is the only navigation row. */ }
 
     private void configureWebView() {
         WebSettings s = webView.getSettings();
@@ -165,11 +158,11 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) { return routeUrl(url); }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 progress.setVisibility(View.VISIBLE);
-                // Do not inject expensive scripts during the critical first paint.
             }
             @Override public void onPageFinished(WebView view, String url) {
                 progress.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
+                applyResponsivePageFixes();
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) Toast.makeText(MainActivity.this, "网页加载失败，请检查网络后重试", Toast.LENGTH_SHORT).show();
@@ -198,7 +191,7 @@ public final class MainActivity extends Activity {
                 ((ViewGroup)getWindow().getDecorView()).addView(view, new ViewGroup.LayoutParams(-1, -1));
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 getWindow().getDecorView().setSystemUiVisibility(5894 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-                bottomBar.setVisibility(View.GONE);
+
             }
             @Override public void onHideCustomView() { hideVideoView(); }
             @Override public boolean onCreateWindow(WebView view, boolean dialog, boolean userGesture, Message resultMsg) {
@@ -310,8 +303,23 @@ public final class MainActivity extends Activity {
         customView = null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        bottomBar.setVisibility(View.VISIBLE);
+
         if (customViewCallback != null) { customViewCallback.onCustomViewHidden(); customViewCallback = null; }
+    }
+
+    private void applyResponsivePageFixes() {
+        // Conservative CSS guardrails: keep media and overlays within the phone viewport.
+        String js = "(function(){try{" +
+            "var id='redlite-responsive-fixes';var old=document.getElementById(id);if(old)old.remove();" +
+            "var st=document.createElement('style');st.id=id;" +
+            "st.textContent='html,body{max-width:100vw!important;overflow-x:hidden!important}'+" +
+            " '*,*:before,*:after{box-sizing:border-box} img,video,canvas,iframe{max-width:100%!important} '+" +
+            " 'video{object-fit:contain;max-height:90vh} [role=dialog],[class*=dialog],[class*=Dialog],[class*=modal],[class*=Modal]{max-width:100vw!important} '+" +
+            " 'input,textarea{max-width:100%}';document.documentElement.appendChild(st);" +
+            "var fix=function(){document.querySelectorAll('img,video,canvas,iframe').forEach(function(el){if(el.getBoundingClientRect().width>window.innerWidth){el.style.maxWidth='100%';el.style.height='auto';}});};" +
+            "fix();if(!window.__redliteResizeFix){window.__redliteResizeFix=true;window.addEventListener('resize',fix,{passive:true});}" +
+            "}catch(e){}})();";
+        webView.evaluateJavascript(js, null);
     }
 
     private void showSettings() {
@@ -325,7 +333,7 @@ public final class MainActivity extends Activity {
                 webView.clearCache(true);
                 Toast.makeText(this, "网页缓存已清理，登录 Cookie 保留", Toast.LENGTH_SHORT).show();
             } else if (which == 2) webView.loadUrl(HOME);
-            else new AlertDialog.Builder(this).setTitle("关于 RedLite").setMessage("RedLite 0.4.0\n第三方小红书网页容器；登录与内容由官方网页提供。").setPositiveButton("知道了", null).show();
+            else new AlertDialog.Builder(this).setTitle("关于 RedLite").setMessage("RedLite 0.5.0\n第三方小红书网页容器；登录与内容由官方网页提供。").setPositiveButton("知道了", null).show();
         }).setNegativeButton("关闭", null).show();
     }
 
