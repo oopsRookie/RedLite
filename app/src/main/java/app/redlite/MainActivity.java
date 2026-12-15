@@ -449,9 +449,12 @@ public final class MainActivity extends Activity {
                 getPreferences().edit().putBoolean("clear_cache_on_exit", enabled).apply();
                 Toast.makeText(this, "退出/启动清理缓存" + (enabled ? "已开启" : "已关闭"), Toast.LENGTH_SHORT).show();
             } else if (which == 5) {
-                webView.evaluateJavascript("(function(){var a=[].slice.call(document.querySelectorAll('article img,.note-container img'));var u=[...new Set(a.filter(function(i){return i.complete&&i.naturalWidth>180&&i.naturalHeight>180&&!/avatar|icon|logo/i.test((i.alt||'')+' '+(i.className||''));}).map(function(i){return i.currentSrc||i.src;}).filter(Boolean))];if(!u.length){alert('当前页面没有可识别的帖子图片');return;}u.forEach(function(x){window.RedLiteBridge.download(x,'redlite-image');});})();", null);
-            } else if (which == 6) {
-                webView.evaluateJavascript("(function(){var u=[...new Set([].slice.call(document.querySelectorAll('video')).map(function(v){return v.currentSrc||v.src;}).filter(function(x){return x&&/^https?:/i.test(x);} ))];if(!u.length){alert('当前页面没有可直接下载的视频地址');return;}u.forEach(function(x){window.RedLiteBridge.download(x,'redlite-video');});})();", null);
+                String js = "(function(){try{var out=[],seen={};function add(u,t){if(u&&/^https?:/i.test(u)&&!seen[u]){seen[u]=1;out.push({url:u,type:t,name:t});}}"
+                    + "var root=document.querySelector('article,[class*=note-detail],[class*=noteDetail],[class*=note-content]')||document.body;"
+                    + "root.querySelectorAll('video').forEach(function(v){add(v.currentSrc||v.src,'video');v.querySelectorAll('source').forEach(function(x){add(x.src,'video');});});"
+                    + "root.querySelectorAll('img').forEach(function(x){var u=x.currentSrc||x.src,p=x.closest('[class*=avatar],[class*=Avatar],[class*=emoji],[class*=Emoji],[class*=icon],[class*=Icon],[class*=comment],[class*=Comment]'),r=x.getBoundingClientRect();if(!p&&x.naturalWidth>=240&&x.naturalHeight>=160&&r.width>=100&&r.height>=80)add(u,/\\.gif([?#]|$)/i.test(u)?'gif':'image');});"
+                    + "window.RedLiteBridge.showResources(JSON.stringify(out));}catch(e){alert('资源扫描失败');}})();";
+                webView.evaluateJavascript(js, null);
             } else {
                 new AlertDialog.Builder(this).setTitle("关于 RedLite")
                     .setMessage("RedLite 0.8.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
