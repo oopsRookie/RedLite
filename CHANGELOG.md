@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+- Switch to a mobile Chrome user agent so the app requests the mobile web experience instead of the desktop QR-login layout.
+- Suspend WebView media and JavaScript timers when background playback is disabled; resume WebView timers on foreground return.
+- Remove injected page-wide CSS to reduce SPA layout shifts and flashing during note navigation.
+- Make the floating settings icon transparent and visually quieter.
+- Replace broad image/video downloads with a note-scoped resource scan and multi-select resource list; GIF resources are recognized.
+
 ## 0.7.0
 - Upgrade in-app Xiaohongshu HTTP navigations to HTTPS and add narrowly scoped legacy cleartext compatibility for Xiaohongshu/CDN domains.
 - Remove injected image/video overlay controls that covered avatars, icons and media.
