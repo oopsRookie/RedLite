@@ -327,10 +327,8 @@ public final class MainActivity extends Activity {
         if (customViewCallback != null) { customViewCallback.onCustomViewHidden(); customViewCallback = null; }
     }
 
-    void applyResponsivePageFixes() {
-        if (webView == null) return;
-        // Reinstall safely after SPA navigation / BFCache restore. One observer per document.
-        String js = "(function(){try{"
+    String buildResponsivePageFixScript() {
+        return "(function(){try{"
             + "if(!document.getElementById('redlite-responsive-fixes')){"
             + "var css='.note-container .media-container{width:100%!important;max-height:82vh!important;overflow:hidden!important}'+'.note-container .media-container:has(img:only-child),.note-container .media-container:has(video:only-child){display:grid!important;place-items:center!important}'+"
             + "'.note-container .media-container img,.note-container .media-container video{display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin:0 auto!important;align-self:center!important;flex:0 1 auto!important}'+"
@@ -342,7 +340,11 @@ public final class MainActivity extends Activity {
             + "fixMedia(document);if(!window.__redliteMediaObserver){window.__redliteMediaObserver=new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes&&m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('video'))fixMedia(n.parentNode||document);else fixMedia(n);}});});});window.__redliteMediaObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['loop']});}"
             + "if(!window.__redliteLifecycle){window.__redliteLifecycle=1;var stop=function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});if(window.AudioContext){} }catch(e){}};document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('pagehide',stop);window.addEventListener('pageshow',function(){fixMedia(document);});}"
             + "}catch(e){window.__redlitePatchError=String(e);}})();";
-        webView.evaluateJavascript("window.__redliteApplyCalled=true;" + js, null);
+    }
+
+    void applyResponsivePageFixes() {
+        if (webView == null) return;
+        webView.evaluateJavascript("window.__redliteApplyCalled=true;" + buildResponsivePageFixScript(), null);
     }
 
     private final class MediaBridge {
