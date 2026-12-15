@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private static final String LIVE = "https://www.xiaohongshu.com/livelist";
     private static final String MESSAGES = "https://www.xiaohongshu.com/chat";
     private static final int PICK_FILE = 4102;
-    private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+    private static final String WEB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
     private WebView webView, popupWebView;
     private ProgressBar progress;
     private ValueCallback<Uri[]> fileCallback;
@@ -162,7 +162,7 @@ public final class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setRenderPriority(WebSettings.RenderPriority.HIGH);
         s.setOffscreenPreRaster(true);
-        s.setUserAgentString(MOBILE_UA);
+        s.setUserAgentString(WEB_UA);
         webView.addJavascriptInterface(new MediaBridge(), BRIDGE_NAME);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
@@ -215,7 +215,7 @@ public final class MainActivity extends Activity {
                 WebSettings ps = popupWebView.getSettings();
                 ps.setJavaScriptEnabled(true);
                 ps.setDomStorageEnabled(true);
-                ps.setUserAgentString(MOBILE_UA);
+                ps.setUserAgentString(WEB_UA);
                 popupWebView.setWebViewClient(new WebViewClient() {
                     @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return handlePopupUrl(r.getUrl()); }
                     @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return handlePopupUrl(Uri.parse(u)); }
