@@ -313,7 +313,9 @@ public final class MainActivity extends Activity {
     }
     private void openMyProfile() {
         String js = "(function(){try{var s=window.__INITIAL_STATE__||{};var u=s.user||{};var i=u.userInfo||{};var id=i.userId||i.user_id;if(id){location.href='https://www.xiaohongshu.com/user/profile/'+encodeURIComponent(id);return;}var a=[].slice.call(document.querySelectorAll('a[href*=\"/user/profile/\"]'));for(var n=0;n<a.length;n++){var t=(a[n].innerText||'')+(a[n].getAttribute('aria-label')||'');if(t.indexOf('我')>=0||/avatar|user-info/i.test(String(a[n].className))){a[n].click();return;}}location.href='https://www.xiaohongshu.com/explore';}catch(e){}})();";
-        webView.evaluateJavascript("window.__redliteApplyCalled=true;" + js, null);
+        webView.post(() -> {
+            if (webView != null) webView.evaluateJavascript("window.__redliteApplyCalled=true;" + js, null);
+        });
     }
     private void hideVideoView() {
         if (customView == null) return;
