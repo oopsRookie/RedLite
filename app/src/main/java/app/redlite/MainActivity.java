@@ -403,7 +403,7 @@ public final class MainActivity extends Activity {
     private void stopAllWebMedia() {
         if (webView == null) return;
         // Pause HTML media before suspending the WebView. Never freeze process-wide WebView timers.
-        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');m.loop=false;m.removeAttribute('loop');}catch(e){}});if(document.hidden){document.querySelectorAll('video,audio').forEach(function(m){try{m.muted=true;}catch(e){}});}}catch(e){}})();",
+        webView.evaluateJavascript("(function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');m.loop=false;m.removeAttribute('loop');if(!m.dataset.redliteMuteSaved)m.dataset.redliteMuteSaved=m.muted?'1':'0';m.muted=true;}catch(e){}});}catch(e){}})();",
             value -> { if (webView != null) webView.onPause(); });
     }
 
@@ -415,7 +415,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (webView != null) { webView.onResume(); webView.resumeTimers(); }
+        if (webView != null) { webView.onResume(); webView.resumeTimers(); webView.evaluateJavascript("(function(){document.querySelectorAll('video,audio').forEach(function(m){if(m.dataset.redliteMuteSaved){m.muted=m.dataset.redliteMuteSaved==='1';delete m.dataset.redliteMuteSaved;}});})();", null); }
         int minutes = getPreferences().getInt("playback_timer_minutes", 0);
         if (minutes > 0) {
             if (playbackStopper != null) playbackHandler.removeCallbacks(playbackStopper);
