@@ -339,7 +339,7 @@ public final class MainActivity extends Activity {
             + "function fixMedia(root){var scope=root&&root.querySelectorAll?root:document;scope.querySelectorAll('video').forEach(function(v){try{v.loop=false;v.removeAttribute('loop');if(!v.dataset.redliteEnded){v.dataset.redliteEnded='1';v.addEventListener('ended',function(){try{v.pause();}catch(e){}},false);}}catch(e){}});}"
             + "fixMedia(document);if(!window.__redliteMediaObserver){window.__redliteMediaObserver=new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes&&m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('video'))fixMedia(n.parentNode||document);else fixMedia(n);}});});});window.__redliteMediaObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['loop']});}"
             + "if(!window.__redliteLifecycle){window.__redliteLifecycle=1;var stop=function(){try{document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.autoplay=false;m.removeAttribute('autoplay');}catch(e){}});if(window.AudioContext){} }catch(e){}};document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('pagehide',stop);window.addEventListener('pageshow',function(){fixMedia(document);});}"
-            + "}catch(e){}})();";
+            + "}catch(e){window.__redlitePatchError=String(e);}})();";
         webView.evaluateJavascript(js, null);
     }
 
