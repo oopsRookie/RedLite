@@ -2,6 +2,12 @@
 
 RedLite is an independent Android WebView client for the official Xiaohongshu website. It is not affiliated with Xiaohongshu.
 
+## 0.5.0
+
+- Removed the app-owned bottom navigation row so the official website navigation is not duplicated.
+- Removed the full-width RedLite/refresh/settings toolbar; settings now use a compact draggable floating control.
+- Added conservative viewport overflow and media-width CSS guardrails after page load.
+
 ## 0.4.0
 
 - Bottom navigation modeled on Batared: 首页、直播、消息、主页.
