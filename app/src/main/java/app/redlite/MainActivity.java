@@ -325,19 +325,7 @@ public final class MainActivity extends Activity {
         if (customViewCallback != null) { customViewCallback.onCustomViewHidden(); customViewCallback = null; }
     }
 
-    private void applyResponsivePageFixes() {
-        // CSS-only layout guardrails; no permanent controls are injected into avatars or media.
-        String js = "(function(){try{var css='html,body{max-width:100vw!important;overflow-x:hidden!important}*{box-sizing:border-box}'+"
-            + "'img,video,canvas,iframe{max-width:100%!important}'+"
-            + "'.note-container .media-container{max-height:min(133.333vw,82vh)!important;width:100%!important}'+"
-            + "'.note-container .media-container img,.note-container .media-container video{width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin:auto!important}'+"
-            + "'video{object-fit:contain!important;max-height:82vh!important;background:#000}'+"
-            + "'video:fullscreen,video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}'+"
-            + "'[role=dialog],[class*=dialog],[class*=Dialog],[class*=modal],[class*=Modal]{max-width:100vw!important;overflow-y:auto!important}';"
-            + "var st=document.getElementById('redlite-responsive-fixes');if(!st){st=document.createElement('style');st.id='redlite-responsive-fixes';document.documentElement.appendChild(st);}st.textContent=css;"
-            + "}catch(e){}})();";
-        webView.evaluateJavascript(js, null);
-    }
+    private void applyResponsivePageFixes() { /* Preserve the official responsive layout; avoid injected reflow. */ }
 
     private final class MediaBridge {
         @JavascriptInterface public void download(String rawUrl, String name) { runOnUiThread(() -> enqueueMediaDownload(rawUrl, name)); }
@@ -466,7 +454,7 @@ public final class MainActivity extends Activity {
                 webView.evaluateJavascript("(function(){var u=[...new Set([].slice.call(document.querySelectorAll('video')).map(function(v){return v.currentSrc||v.src;}).filter(function(x){return x&&/^https?:/i.test(x);} ))];if(!u.length){alert('当前页面没有可直接下载的视频地址');return;}u.forEach(function(x){window.RedLiteBridge.download(x,'redlite-video');});})();", null);
             } else {
                 new AlertDialog.Builder(this).setTitle("关于 RedLite")
-                    .setMessage("RedLite 0.7.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
+                    .setMessage("RedLite 0.8.0\\n第三方小红书网页容器；登录与内容由官方网页提供。")
                     .setPositiveButton("知道了", null).show();
             }
         }).setNegativeButton("关闭", null).show();
