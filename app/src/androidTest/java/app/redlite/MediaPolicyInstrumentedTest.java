@@ -50,7 +50,8 @@ public class MediaPolicyInstrumentedTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             try { patch.invoke(activity); } catch (Exception e) { throw new RuntimeException(e); }
         });
-        assertTrue("Responsive patch was not injected",
+        assertTrue("Responsive patch was not injected; JS error: " +
+                evaluate("window.__redlitePatchError || 'none; readyState=' + document.readyState"),
             waitForJs("!!document.getElementById('redlite-responsive-fixes')", "true", 5000));
     }
 
