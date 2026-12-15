@@ -325,7 +325,7 @@ public final class MainActivity extends Activity {
         if (customViewCallback != null) { customViewCallback.onCustomViewHidden(); customViewCallback = null; }
     }
 
-    private void applyResponsivePageFixes() {
+    void applyResponsivePageFixes() {
         if (webView == null) return;
         // Reinstall safely after SPA navigation / BFCache restore. One observer per document.
         String js = "(function(){try{"
