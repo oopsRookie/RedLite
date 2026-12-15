@@ -20,6 +20,16 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Enable KVM or configure software-emulation fallback
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            echo "KVM device found; enabling access"
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+          else
+            echo "KVM is unavailable; allowing Android Emulator TCG software mode"
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
       - name: Run Android 10 emulator instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -27,6 +37,8 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: auto
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
