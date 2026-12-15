@@ -330,7 +330,7 @@ public final class MainActivity extends Activity {
         // Reinstall safely after SPA navigation / BFCache restore. One observer per document.
         String js = "(function(){try{"
             + "if(!document.getElementById('redlite-responsive-fixes')){"
-            + "var css='.note-container .media-container{width:100%!important;max-height:82vh!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}'+"
+            + "var css='.note-container .media-container{width:100%!important;max-height:82vh!important;overflow:hidden!important}'+'.note-container .media-container:has(img:only-child),.note-container .media-container:has(video:only-child){display:grid!important;place-items:center!important}'+"
             + "'.note-container .media-container img,.note-container .media-container video{display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:82vh!important;object-fit:contain!important;margin:0 auto!important;align-self:center!important;flex:0 1 auto!important}'+"
             + "'.note-container .media-container video{background:#000}'+"
             + "'.note-container .media-container video:fullscreen,.note-container .media-container video:-webkit-full-screen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain!important;margin:auto!important}'+"
