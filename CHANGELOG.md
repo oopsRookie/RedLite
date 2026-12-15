@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2
+- Restore the previous responsive note-media sizing and centered contain behavior using narrowly scoped selectors, preserving the official multi-image layout.
+- Stop page media when background playback is disabled without pausing global WebView timers, preventing frozen SPA/player controls on foreground return.
+- Keep the official desktop-web user agent for login compatibility.
+
+
 ## 0.8.1
 - Restore the previously used desktop web user agent after the mobile user agent caused Xiaohongshu to route the embedded browser into its app-download flow; retain normal website login and cookie support.
 
