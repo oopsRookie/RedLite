@@ -452,6 +452,7 @@ public final class MainActivity extends Activity {
                 String js = "(function(){try{var out=[],seen={};function add(u,t){if(u&&/^https?:/i.test(u)&&!seen[u]){seen[u]=1;out.push({url:u,type:t,name:t});}}"
                     + "var root=document.querySelector('article,[class*=note-detail],[class*=noteDetail],[class*=note-content]')||document.body;"
                     + "root.querySelectorAll('video').forEach(function(v){add(v.currentSrc||v.src,'video');v.querySelectorAll('source').forEach(function(x){add(x.src,'video');});});"
+                    + "performance.getEntriesByType('resource').forEach(function(e){if(/\\.(mp4|m3u8|mov)([?#]|$)/i.test(e.name)&&/xhscdn|xiaohongshu/i.test(e.name))add(e.name,'video');});"
                     + "root.querySelectorAll('img').forEach(function(x){var u=x.currentSrc||x.src,p=x.closest('[class*=avatar],[class*=Avatar],[class*=emoji],[class*=Emoji],[class*=icon],[class*=Icon],[class*=comment],[class*=Comment]'),r=x.getBoundingClientRect();if(!p&&x.naturalWidth>=240&&x.naturalHeight>=160&&r.width>=100&&r.height>=80)add(u,/\\.gif([?#]|$)/i.test(u)?'gif':'image');});"
                     + "window.RedLiteBridge.showResources(JSON.stringify(out));}catch(e){alert('资源扫描失败');}})();";
                 webView.evaluateJavascript(js, null);
